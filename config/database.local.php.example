@@ -1,0 +1,15 @@
+<?php
+/**
+ * Configuración Local de Base de Datos (Plantilla de Ejemplo)
+ * Copia este archivo como `config/database.local.php` para sobrescribir
+ * credenciales locales. Este archivo está ignorado en git.
+ */
+
+return [
+    'host'   => 'localhost',
+    'socket' => '/var/lib/mysql/mysql.sock', // Dejar vacío si se usa TCP en localhost:3306
+    'name'   => 'erp_sistema',
+    'user'   => 'root',
+    'pass'   => 'tu_password_aqui',
+    'char'   => 'utf8mb4',
+];

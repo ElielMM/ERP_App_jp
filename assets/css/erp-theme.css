@@ -1,0 +1,222 @@
+/* ==========================================================================
+   ERP Aplication - Enterprise Design System & Color Tokens
+   ========================================================================== */
+
+:root {
+  /* Neutral Palette */
+  --bg-app: #f8fafc;
+  --bg-surface: #ffffff;
+  --bg-sidebar: #0f172a;
+  --bg-sidebar-hover: #1e293b;
+  --text-main: #0f172a;
+  --text-muted: #64748b;
+  --border-color: #e2e8f0;
+  --border-focus: #3b82f6;
+
+  /* Module Color Coding */
+  --mod-ventas: #2563eb;          /* Azul: Ventas y Clientes */
+  --mod-ventas-light: #eff6ff;
+  --mod-ventas-border: #bfdbfe;
+
+  --mod-produccion: #059669;      /* Verde: Producción y Logística */
+  --mod-produccion-light: #ecfdf5;
+  --mod-produccion-border: #a7f3d0;
+
+  --mod-facturacion: #7c3aed;     /* Morado: Finanzas y Facturación */
+  --mod-facturacion-light: #f5f3ff;
+  --mod-facturacion-border: #ddd6fe;
+
+  --mod-inventario: #d97706;      /* Marrón / Ámbar: Catálogo e Inventario */
+  --mod-inventario-light: #fffbeb;
+  --mod-inventario-border: #fde68a;
+
+  --mod-proveedores: #9f1239;     /* Vino / Borgoña: Proveedores */
+  --mod-proveedores-light: #fff1f2;
+  --mod-proveedores-border: #fecdd3;
+
+  /* Status Colors */
+  --status-success: #10b981;
+  --status-warning: #f59e0b;
+  --status-danger: #ef4444;
+  --status-info: #0ea5e9;
+
+  /* Elevation */
+  --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+  --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+  --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
+  --shadow-xl: 0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1);
+
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+}
+
+/* Base Reset & Typography */
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  background-color: var(--bg-app);
+  color: var(--text-main);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Custom Scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: #f1f5f9;
+}
+::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}
+
+/* Card Styles */
+.erp-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
+  transition: box-shadow 0.2s ease, border-color 0.2s ease;
+}
+.erp-card:hover {
+  box-shadow: var(--shadow-md);
+}
+
+/* Module Indicator Badges */
+.badge-ventas {
+  background-color: var(--mod-ventas-light);
+  color: var(--mod-ventas);
+  border: 1px solid var(--mod-ventas-border);
+}
+.badge-produccion {
+  background-color: var(--mod-produccion-light);
+  color: var(--mod-produccion);
+  border: 1px solid var(--mod-produccion-border);
+}
+.badge-facturacion {
+  background-color: var(--mod-facturacion-light);
+  color: var(--mod-facturacion);
+  border: 1px solid var(--mod-facturacion-border);
+}
+.badge-inventario {
+  background-color: var(--mod-inventario-light);
+  color: var(--mod-inventario);
+  border: 1px solid var(--mod-inventario-border);
+}
+.badge-proveedores {
+  background-color: var(--mod-proveedores-light);
+  color: var(--mod-proveedores);
+  border: 1px solid var(--mod-proveedores-border);
+}
+
+/* Stock Status Levels */
+.stock-critical {
+  background-color: #fef2f2;
+  color: #b91c1c;
+  border-left: 4px solid #ef4444;
+}
+.stock-warning {
+  background-color: #fffbeb;
+  color: #b45309;
+  border-left: 4px solid #f59e0b;
+}
+.stock-optimal {
+  background-color: #f0fdf4;
+  color: #15803d;
+  border-left: 4px solid #10b981;
+}
+
+/* Table Design */
+.erp-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 0.875rem;
+}
+.erp-table th {
+  background-color: #f8fafc;
+  color: #475569;
+  font-weight: 600;
+  text-transform: uppercase;
+  font-size: 0.725rem;
+  letter-spacing: 0.05em;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--border-color);
+  text-align: left;
+}
+.erp-table td {
+  padding: 12px 16px;
+  border-bottom: 1px solid #f1f5f9;
+  vertical-align: middle;
+}
+.erp-table tbody tr:hover {
+  background-color: #f8fafc;
+}
+.erp-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+/* Kanban Board Styling */
+.kanban-col {
+  background-color: #f1f5f9;
+  border-radius: var(--radius-md);
+  padding: 14px;
+  min-height: 480px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.kanban-card {
+  background: #ffffff;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  padding: 12px;
+  box-shadow: var(--shadow-sm);
+  cursor: grab;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+.kanban-card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-md);
+}
+.kanban-card.dragging {
+  opacity: 0.5;
+  cursor: grabbing;
+}
+.kanban-col.drag-over {
+  background-color: #e2e8f0;
+  border: 2px dashed #94a3b8;
+}
+
+/* Printable Invoice Styles */
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  #invoice-print-area, #invoice-print-area * {
+    visibility: visible;
+  }
+  #invoice-print-area {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    margin: 0;
+    padding: 20px;
+  }
+  .no-print {
+    display: none !important;
+  }
+}

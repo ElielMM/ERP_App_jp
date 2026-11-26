@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>ERP Industrial & Comercial - Sistema Empresarial Client-Side</title>
+  <title>ERP Industrial & Comercial - Sistema Empresarial</title>
   
   <!-- Tailwind CSS CDN for modern utilities -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -118,7 +118,7 @@
         </div>
         <a href="#proveedores/directorio" class="nav-item mod-proveedores" title="Directorio de Proveedores">
           <div class="nav-icon" data-icon="users"></div>
-          <span class="nav-text">Directorio & Bancos</span>
+          <span class="nav-text">Directorio & Fiscal</span>
         </a>
         <a href="#proveedores/pedidos" class="nav-item mod-proveedores" title="Órdenes de Compra a Proveedores">
           <div class="nav-icon" data-icon="truck"></div>
@@ -133,10 +133,10 @@
       <!-- Sidebar Footer Info -->
       <div class="p-3 border-t border-slate-800 text-[11px] text-slate-400 flex items-center justify-between">
         <div class="nav-text">
-          <span class="block font-semibold text-slate-200">v1.2 Client-Side</span>
-          <span class="text-[10px] text-slate-500">LocalStorage Persistente</span>
+          <span class="block font-semibold text-slate-200">v2.0 MySQL Live</span>
+          <span class="text-[10px] text-slate-500">BD: erp_sistema</span>
         </div>
-        <div class="w-2 h-2 rounded-full bg-emerald-500" title="Almacenamiento Local Activo"></div>
+        <div class="w-2 h-2 rounded-full bg-emerald-500" title="Conectado a Base de Datos MySQL"></div>
       </div>
     </aside>
 
@@ -173,9 +173,9 @@
             </select>
           </div>
 
-          <!-- Reset Seed Data Button -->
-          <button onclick="if(confirm('¿Reiniciar todos los datos a sus valores iniciales?')){ DB.resetToDefault(); Toast.info('Datos iniciales restaurados'); Router.refresh(); }" 
-            class="btn btn-secondary btn-sm p-1.5 text-slate-500 hover:text-blue-600" title="Restaurar Fixtures de Prueba">
+          <!-- Reload From Database Button -->
+          <button onclick="Router.refresh(); Toast.info('Datos recargados desde MySQL');" 
+            class="btn btn-secondary btn-sm p-1.5 text-slate-500 hover:text-blue-600" title="Recargar desde Base de Datos">
             <span data-icon="refresh-cw" data-size="16"></span>
           </button>
 
@@ -228,10 +228,8 @@
 
   <div id="toast-container"></div>
 
-  <!-- Scripts: Vector Icons, Mock Data Fixtures & Storage Engine -->
+  <!-- Scripts: Vector Icons, API Client & UI Helpers -->
   <script src="assets/js/icons.js"></script>
-  <script src="assets/js/mockData.js"></script>
-  <script src="assets/js/storage.js"></script>
   <script src="assets/js/api.js"></script>
   <script src="assets/js/toast.js"></script>
   <script src="assets/js/gestorErrores.js"></script>

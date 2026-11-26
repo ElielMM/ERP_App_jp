@@ -101,7 +101,7 @@ try {
             $input = getJsonInput();
             $id = isset($input['id_cliente']) ? (int)$input['id_cliente'] : (isset($_GET['id']) ? (int)$_GET['id'] : null);
             if (!$id) {
-                jsonResponse(false, null, 'ID de cliente requerido para actualizar', 400);
+                responderErrorFuncional('USR-VAL-001', 'ID de cliente requerido para actualizar');
             }
 
             $pdo->beginTransaction();

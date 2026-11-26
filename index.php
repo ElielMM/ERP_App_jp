@@ -23,7 +23,7 @@ include_once __DIR__ . '/includes/sidebar.inc.php';
     <!-- El enrutador Router.navigate() inyecta las vistas aquí dinámicamente -->
     <noscript>
       <div class="p-6 bg-amber-50 border border-amber-200 text-amber-900 rounded-lg text-sm">
-        Este sistema ERP requiere JavaScript activado en su navegador para la gestión de datos en memoria y persistencia local.
+        Este sistema ERP requiere JavaScript activado en su navegador para comunicarse con el servidor y la base de datos.
       </div>
     </noscript>
   </div>

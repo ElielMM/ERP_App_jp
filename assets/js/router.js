@@ -1,6 +1,6 @@
 /**
- * ERP Aplication - Client-Side Hash Router
- * Manages view switching, breadcrumbs, sidebar link highlights, and reactive refreshes.
+ * ERP Aplication - Client-Side Hash Router (Async MySQL Live)
+ * Manages view switching, breadcrumbs, sidebar link highlights, and async DB fetches.
  */
 class HashRouter {
   constructor() {
@@ -22,6 +22,7 @@ class HashRouter {
     };
 
     this.currentRoute = 'dashboard';
+    this.navSequence = 0;
     this.init();
   }
 
@@ -35,27 +36,60 @@ class HashRouter {
     this.navigate(hash, false);
   }
 
-  navigate(route, updateHash = true) {
+  async navigate(route, updateHash = true) {
     if (updateHash) {
       window.location.hash = `#${route}`;
       return;
     }
 
     this.currentRoute = route;
+    const seq = ++this.navSequence;
     const viewHandler = this.routes[route] || this.routes['dashboard'];
     const container = document.getElementById('app-content');
 
-    if (container) {
-      container.innerHTML = viewHandler();
+    this.updateActiveNav(route);
+    this.updateBreadcrumbs(route);
+
+    if (!container) return;
+
+    container.innerHTML = `
+      <div class="flex flex-col items-center justify-center py-20 text-slate-500 animate-fade-in">
+        <div class="w-8 h-8 border-4 border-blue-600 border-t-transparent rounded-full animate-spin mb-3"></div>
+        <span class="text-xs font-semibold uppercase tracking-wider">Consultando MySQL (erp_sistema)...</span>
+      </div>
+    `;
+
+    try {
+      const html = await viewHandler();
+      if (seq !== this.navSequence) return;
+      container.innerHTML = html;
       if (window.Icons) window.Icons.renderAll();
-      this.updateActiveNav(route);
-      this.updateBreadcrumbs(route);
       window.scrollTo(0, 0);
+    } catch (err) {
+      if (seq !== this.navSequence) return;
+      const codigoError = (err && err.codigo_error) ? err.codigo_error : 'ERR-SYS-7002';
+      if (window.GestorErrores) {
+        GestorErrores.procesarErrorApi(err);
+      }
+      container.innerHTML = `
+        <div class="erp-card p-8 max-w-xl mx-auto my-10 text-center space-y-4 border-t-4 border-t-rose-600">
+          <div class="w-12 h-12 rounded-full bg-rose-100 text-rose-700 flex items-center justify-center mx-auto font-bold text-lg">!</div>
+          <h2 class="text-lg font-bold text-slate-800">No se pudo cargar la vista desde la base de datos</h2>
+          <p class="text-xs text-slate-600">
+            Código de diagnóstico: <span class="font-mono font-bold text-rose-700">${codigoError}</span>
+          </p>
+          <div class="pt-2">
+            <button type="button" onclick="Router.refresh()" class="btn btn-primary text-xs">
+              Reintentar conexión
+            </button>
+          </div>
+        </div>
+      `;
     }
   }
 
   refresh() {
-    this.navigate(this.currentRoute, false);
+    return this.navigate(this.currentRoute, false);
   }
 
   updateActiveNav(route) {
@@ -91,15 +125,14 @@ class HashRouter {
       'clientes': 'Clientes & Fiscal',
       'cotizaciones': 'Cotizaciones & Propuestas',
       'aprobaciones': 'Panel de Aprobaciones',
-      'pedidos': 'Pedidos Formalizados',
+      'pedidos': 'Pedidos',
       'ordenes': 'Órdenes de Trabajo (OT)',
       'kanban': 'Tablero de Producción',
       'compras': 'Compras de Insumos',
-      'facturas': 'Comprobantes Fiscales CFDI',
+      'facturas': 'Comprobantes Fiscales',
       'productos': 'Catálogo de Productos',
       'existencias': 'Control de Stock & Merma',
-      'directorio': 'Directorio de Proveedores',
-      'pedidos_proveedor': 'Órdenes de Compra'
+      'directorio': 'Directorio de Proveedores'
     };
 
     let html = `<span class="text-slate-400">ERP</span>`;

@@ -29,9 +29,9 @@
       </select>
     </div>
 
-    <!-- Reset Seed Data Button -->
-    <button onclick="if(confirm('¿Reiniciar todos los datos a sus valores iniciales?')){ DB.resetToDefault(); Toast.info('Datos iniciales restaurados'); Router.refresh(); }" 
-      class="btn btn-secondary btn-sm p-1.5 text-slate-500 hover:text-blue-600" title="Restaurar Fixtures de Prueba">
+    <!-- Reload From Database Button -->
+    <button onclick="Router.refresh(); Toast.info('Datos recargados desde MySQL');" 
+      class="btn btn-secondary btn-sm p-1.5 text-slate-500 hover:text-blue-600" title="Recargar desde Base de Datos">
       <span data-icon="refresh-cw" data-size="16"></span>
     </button>
 

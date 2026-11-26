@@ -3,10 +3,8 @@
   <!-- Include Modals & Toasts Container -->
   <?php if (file_exists(__DIR__ . '/modals.inc.php')) include_once __DIR__ . '/modals.inc.php'; ?>
 
-  <!-- Scripts: Vector Icons, Mock Data Fixtures & Storage Engine -->
+  <!-- Scripts: Vector Icons, API Client & UI Helpers -->
   <script src="assets/js/icons.js"></script>
-  <script src="assets/js/mockData.js"></script>
-  <script src="assets/js/storage.js"></script>
   <script src="assets/js/api.js"></script>
   <script src="assets/js/toast.js"></script>
   <script src="assets/js/gestorErrores.js"></script>

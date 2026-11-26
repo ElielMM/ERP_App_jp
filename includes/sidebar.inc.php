@@ -102,7 +102,7 @@
     </div>
     <a href="#proveedores/directorio" class="nav-item mod-proveedores" title="Directorio de Proveedores">
       <div class="nav-icon" data-icon="users"></div>
-      <span class="nav-text">Directorio & Bancos</span>
+      <span class="nav-text">Directorio & Fiscal</span>
     </a>
     <a href="#proveedores/pedidos" class="nav-item mod-proveedores" title="Órdenes de Compra a Proveedores">
       <div class="nav-icon" data-icon="truck"></div>
@@ -117,9 +117,9 @@
   <!-- Sidebar Footer Info -->
   <div class="p-3 border-t border-slate-800 text-[11px] text-slate-400 flex items-center justify-between">
     <div class="nav-text">
-      <span class="block font-semibold text-slate-200">v1.2 Client-Side</span>
-      <span class="text-[10px] text-slate-500">LocalStorage Persistente</span>
+      <span class="block font-semibold text-slate-200">v2.0 MySQL Live</span>
+      <span class="text-[10px] text-slate-500">BD: erp_sistema</span>
     </div>
-    <div class="w-2 h-2 rounded-full bg-emerald-500" title="Almacenamiento Local Activo"></div>
+    <div class="w-2 h-2 rounded-full bg-emerald-500" title="Conectado a Base de Datos MySQL"></div>
   </div>
 </aside>

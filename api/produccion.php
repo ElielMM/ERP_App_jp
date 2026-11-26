@@ -14,14 +14,16 @@ try {
     switch ($method) {
         case 'GET':
             $stmt = $pdo->query("
-                SELECT prod.id_produccion, prod.estado_avance, prod.fecha_actualizacion,
+                SELECT prod.id_produccion,
+                       COALESCE(prod.estado_avance, 'Pendiente') AS estado_avance,
+                       COALESCE(prod.fecha_actualizacion, ot.fecha_emision) AS fecha_actualizacion,
                        ot.id_orden, ot.fecha_emision, ot.instrucciones,
                        p.id_pedido, c.nombre AS cliente_nombre
-                FROM Produccion prod
-                JOIN Ordenes_Trabajo ot ON prod.id_orden = ot.id_orden
+                FROM Ordenes_Trabajo ot
                 JOIN Pedidos p ON ot.id_pedido = p.id_pedido
                 JOIN Clientes c ON p.id_cliente = c.id_cliente
-                ORDER BY prod.fecha_actualizacion DESC
+                LEFT JOIN Produccion prod ON ot.id_orden = prod.id_orden
+                ORDER BY COALESCE(prod.fecha_actualizacion, ot.fecha_emision) DESC, ot.id_orden DESC
             ");
             jsonResponse(true, $stmt->fetchAll());
             break;
@@ -34,13 +36,15 @@ try {
 
             if (!$idOrden) responderErrorFuncional('USR-VAL-001', 'ID de orden requerido');
 
-            // Upsert in Produccion
-            $stmt = $pdo->prepare("
-                INSERT INTO Produccion (id_orden, estado_avance, fecha_actualizacion)
-                VALUES (?, ?, NOW())
-                ON DUPLICATE KEY UPDATE estado_avance = VALUES(estado_avance), fecha_actualizacion = NOW()
-            ");
-            $stmt->execute([$idOrden, $estadoAvance]);
+            $check = $pdo->prepare("SELECT id_produccion FROM Produccion WHERE id_orden = ? LIMIT 1");
+            $check->execute([$idOrden]);
+            if ($check->fetch()) {
+                $stmt = $pdo->prepare("UPDATE Produccion SET estado_avance = ?, fecha_actualizacion = NOW() WHERE id_orden = ?");
+                $stmt->execute([$estadoAvance, $idOrden]);
+            } else {
+                $stmt = $pdo->prepare("INSERT INTO Produccion (id_orden, estado_avance, fecha_actualizacion) VALUES (?, ?, NOW())");
+                $stmt->execute([$idOrden, $estadoAvance]);
+            }
 
             jsonResponse(true, ['id_orden' => $idOrden, 'estado_avance' => $estadoAvance], "Fase actualizada a {$estadoAvance}");
             break;

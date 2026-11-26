@@ -29,26 +29,48 @@ try {
             } elseif ($type === 'facturas') {
                 // Return supplier purchase invoices
                 $stmt = $pdo->query("
-                    SELECT pf.*, pp.id_proveedor, pp.cantidad_solicitada, pp.cantidad_recibida,
-                           prv.nombre_comercial AS proveedor_nombre
+                    SELECT pf.*, pp.id_proveedor, pp.id_codigo, pp.id_pedido,
+                           pp.cantidad_solicitada, pp.cantidad_recibida, pp.fecha_recepcion,
+                           prv.nombre_comercial AS proveedor_nombre,
+                           prod.descripcion AS producto_descripcion
                     FROM Proveedores_facturas pf
                     JOIN Proveedores_pedidos pp ON pf.id_folio = pp.id_folio
                     JOIN Proveedores prv ON pp.id_proveedor = prv.id_proveedor
+                    JOIN Productos prod ON pp.id_codigo = prod.id_codigo
                     ORDER BY pf.id_factura_proveedor DESC
                 ");
                 jsonResponse(true, $stmt->fetchAll());
             } else {
-                // Default: Directory with fiscal data
-                $stmt = $pdo->query("
-                    SELECT prv.*,
-                           f.id_dato_fiscal, f.rfc, f.nombre_fiscal, f.regimen_fiscal,
-                           f.direccion_fiscal, f.codigo_postal, f.email_facturacion,
-                           (SELECT COUNT(*) FROM Proveedores_pedidos ped WHERE ped.id_proveedor = prv.id_proveedor) AS total_pedidos
-                    FROM Proveedores prv
-                    LEFT JOIN Proveedores_datos_fiscales f ON prv.id_proveedor = f.id_proveedor
-                    ORDER BY prv.id_proveedor DESC
-                ");
-                jsonResponse(true, $stmt->fetchAll());
+                $id = isset($_GET['id']) ? (int)$_GET['id'] : null;
+                if ($id) {
+                    $stmt = $pdo->prepare("
+                        SELECT prv.*,
+                               f.id_dato_fiscal, f.rfc, f.nombre_fiscal, f.regimen_fiscal,
+                               f.direccion_fiscal, f.codigo_postal, f.email_facturacion,
+                               (SELECT COUNT(*) FROM Proveedores_pedidos ped WHERE ped.id_proveedor = prv.id_proveedor) AS total_pedidos
+                        FROM Proveedores prv
+                        LEFT JOIN Proveedores_datos_fiscales f ON prv.id_proveedor = f.id_proveedor
+                        WHERE prv.id_proveedor = ?
+                    ");
+                    $stmt->execute([$id]);
+                    $prov = $stmt->fetch();
+                    if (!$prov) {
+                        responderErrorFuncional('USR-VAL-002', 'Proveedor no encontrado', 404);
+                    }
+                    jsonResponse(true, $prov);
+                } else {
+                    // Default: Directory with fiscal data
+                    $stmt = $pdo->query("
+                        SELECT prv.*,
+                               f.id_dato_fiscal, f.rfc, f.nombre_fiscal, f.regimen_fiscal,
+                               f.direccion_fiscal, f.codigo_postal, f.email_facturacion,
+                               (SELECT COUNT(*) FROM Proveedores_pedidos ped WHERE ped.id_proveedor = prv.id_proveedor) AS total_pedidos
+                        FROM Proveedores prv
+                        LEFT JOIN Proveedores_datos_fiscales f ON prv.id_proveedor = f.id_proveedor
+                        ORDER BY prv.id_proveedor DESC
+                    ");
+                    jsonResponse(true, $stmt->fetchAll());
+                }
             }
             break;
 
@@ -107,6 +129,21 @@ try {
                 $folioId = (int)$pdo->lastInsertId();
 
                 jsonResponse(true, ['id_folio' => $folioId], 'Orden de compra a proveedor generada', 201);
+            } elseif ($action === 'factura') {
+                $folioId = (int)($input['id_folio'] ?? 0);
+                $detalle = trim((string)($input['detalle_factura'] ?? ''));
+                if (!$folioId || $detalle === '') {
+                    responderErrorFuncional('USR-VAL-001', 'Orden de compra y detalle de factura requeridos');
+                }
+
+                $stmt = $pdo->prepare("
+                    INSERT INTO Proveedores_facturas (id_folio, detalle_factura)
+                    VALUES (?, ?)
+                ");
+                $stmt->execute([$folioId, $detalle]);
+                $facturaId = (int)$pdo->lastInsertId();
+
+                jsonResponse(true, ['id_factura_proveedor' => $facturaId], 'Factura de proveedor registrada con éxito', 201);
             } else {
                 // Crear nuevo proveedor y sus datos fiscales
                 if (empty($input['nombre_comercial'])) {
@@ -151,22 +188,83 @@ try {
 
         case 'PUT':
             $input = getJsonInput();
-            $provId = (int)($input['id_proveedor'] ?? 0);
+            $action = $input['action'] ?? ($_GET['action'] ?? 'proveedor');
+
+            if ($action === 'factura' || isset($input['id_factura_proveedor'])) {
+                $facturaId = (int)($input['id_factura_proveedor'] ?? (isset($_GET['id']) ? $_GET['id'] : 0));
+                $detalle = trim((string)($input['detalle_factura'] ?? ''));
+                if (!$facturaId || $detalle === '') {
+                    responderErrorFuncional('USR-VAL-001', 'ID y detalle de factura requeridos');
+                }
+
+                $stmt = $pdo->prepare("UPDATE Proveedores_facturas SET detalle_factura = ? WHERE id_factura_proveedor = ?");
+                $stmt->execute([$detalle, $facturaId]);
+
+                jsonResponse(true, ['id_factura_proveedor' => $facturaId], 'Factura de proveedor actualizada');
+            }
+
+            $provId = (int)($input['id_proveedor'] ?? (isset($_GET['id']) ? $_GET['id'] : 0));
             if (!$provId) responderErrorFuncional('USR-VAL-001', 'ID proveedor requerido');
+            if (empty($input['nombre_comercial'])) {
+                responderErrorFuncional('USR-VAL-001', 'El nombre comercial es obligatorio');
+            }
+
+            $pdo->beginTransaction();
 
             $stmt = $pdo->prepare("
                 UPDATE Proveedores 
-                SET nombre_comercial = ?, telefono = ?, email = ?, fecha_ult_actualizacion = NOW()
+                SET nombre_comercial = ?, telefono = ?, email = ?, activo = ?, fecha_ult_actualizacion = NOW()
                 WHERE id_proveedor = ?
             ");
             $stmt->execute([
-                $input['nombre_comercial'] ?? '',
+                $input['nombre_comercial'],
                 $input['telefono'] ?? null,
                 $input['email'] ?? null,
+                isset($input['activo']) ? (int)$input['activo'] : 1,
                 $provId
             ]);
 
-            jsonResponse(true, ['id_proveedor' => $provId], 'Proveedor actualizado');
+            $rfc = strtoupper(trim($input['rfc'] ?? ''));
+            if (!empty($rfc)) {
+                $check = $pdo->prepare("SELECT id_dato_fiscal FROM Proveedores_datos_fiscales WHERE id_proveedor = ?");
+                $check->execute([$provId]);
+                $existing = $check->fetch();
+
+                if ($existing) {
+                    $stmtF = $pdo->prepare("
+                        UPDATE Proveedores_datos_fiscales
+                        SET rfc = ?, nombre_fiscal = ?, regimen_fiscal = ?, direccion_fiscal = ?, codigo_postal = ?, email_facturacion = ?
+                        WHERE id_proveedor = ?
+                    ");
+                    $stmtF->execute([
+                        $rfc,
+                        $input['nombre_fiscal'] ?? $input['nombre_comercial'],
+                        $input['regimen_fiscal'] ?? '601 - General de Ley Personas Morales',
+                        $input['direccion_fiscal'] ?? null,
+                        $input['codigo_postal'] ?? null,
+                        $input['email_facturacion'] ?? ($input['email'] ?? null),
+                        $provId
+                    ]);
+                } else {
+                    $stmtF = $pdo->prepare("
+                        INSERT INTO Proveedores_datos_fiscales
+                        (id_proveedor, rfc, nombre_fiscal, regimen_fiscal, direccion_fiscal, codigo_postal, email_facturacion)
+                        VALUES (?, ?, ?, ?, ?, ?, ?)
+                    ");
+                    $stmtF->execute([
+                        $provId,
+                        $rfc,
+                        $input['nombre_fiscal'] ?? $input['nombre_comercial'],
+                        $input['regimen_fiscal'] ?? '601 - General de Ley Personas Morales',
+                        $input['direccion_fiscal'] ?? null,
+                        $input['codigo_postal'] ?? null,
+                        $input['email_facturacion'] ?? ($input['email'] ?? null)
+                    ]);
+                }
+            }
+
+            $pdo->commit();
+            jsonResponse(true, ['id_proveedor' => $provId], 'Proveedor actualizado correctamente');
             break;
 
         case 'DELETE':

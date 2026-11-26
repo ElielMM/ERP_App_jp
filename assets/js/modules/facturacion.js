@@ -1,16 +1,20 @@
 /**
- * ERP Aplication - Finanzas y Facturación Module (Morado)
- * Handles Invoices (Header & Details), live multi-line calculations, and official CFDI printable preview.
+ * ERP Aplication - Finanzas y Facturación Module (Morado - 100% MySQL Live)
+ * Handles Invoices (Factura_cabecero & Factura_detalle), live calculations, and printable preview.
  */
 const FacturacionModule = {
-  // Temporary state for dynamic invoice rows in modal
   tempInvoiceRows: [],
+  modalPedidos: [],
+  modalClientes: [],
+  modalProductos: [],
 
   // ==========================================
   // 1. Facturas Emitidas Table
   // ==========================================
-  renderFacturas() {
-    const invoices = DB.getAllInvoicesWithDetails();
+  async renderFacturas() {
+    const invoices = await API.facturas.obtenerTodas();
+    const list = Array.isArray(invoices) ? invoices : [];
+    const esc = (v) => App.escapeHtml(v);
 
     return `
       <div class="space-y-6 animate-fade-in">
@@ -20,8 +24,8 @@ const FacturacionModule = {
               <span class="w-3 h-3 rounded-full bg-purple-600"></span>
               <span class="text-xs font-bold uppercase tracking-wider text-purple-600">Módulo de Facturación</span>
             </div>
-            <h1 class="text-2xl font-bold text-slate-800">Facturación & Comprobantes Fiscales (CFDI)</h1>
-            <p class="text-sm text-slate-500">Emisión de facturas electrónicas, cálculo de impuestos SAT y control de cobranza.</p>
+            <h1 class="text-2xl font-bold text-slate-800">Facturación & Comprobantes Fiscales</h1>
+            <p class="text-sm text-slate-500">Emisión de comprobantes ligados a <code>Factura_cabecero</code> y <code>Factura_detalle</code> en MySQL.</p>
           </div>
           <button onclick="FacturacionModule.openNuevaFacturaModal()" class="btn shadow-sm text-white" style="background-color: var(--mod-facturacion);">
             ${Icons.get('plus', 'w-4 h-4', 16)} Nueva Factura
@@ -33,67 +37,47 @@ const FacturacionModule = {
             <table class="erp-table">
               <thead>
                 <tr>
-                  <th>Folio / UUID</th>
+                  <th>Folio</th>
+                  <th>Pedido</th>
                   <th>Cliente Receptor & RFC</th>
                   <th>Fecha Emisión</th>
-                  <th>Método / Forma de Pago</th>
-                  <th>Desglose (Subtotal / IVA)</th>
+                  <th>Conceptos</th>
                   <th>Monto Total</th>
-                  <th>Estado</th>
                   <th class="text-right">Acciones</th>
                 </tr>
               </thead>
               <tbody>
-                ${invoices.map(inv => {
-                  const clientName = inv.client ? inv.client.nombre_comercial : 'Cliente Genérico';
-                  const rfc = inv.client && inv.client.fiscal ? inv.client.fiscal.rfc : 'XAXX010101000';
-
-                  return `
-                    <tr>
-                      <td>
-                        <div class="font-mono font-bold text-purple-800">${inv.folio_fiscal}</div>
-                        <div class="font-mono text-[10px] text-slate-400 truncate max-w-[140px]" title="${inv.uuid_sat || 'Pendiente SAT'}">
-                          ${inv.uuid_sat || 'Simulado CFDI 4.0'}
-                        </div>
-                      </td>
-                      <td>
-                        <div class="font-bold text-slate-800 text-xs">${clientName}</div>
-                        <div class="font-mono text-[11px] text-slate-500">${rfc}</div>
-                      </td>
-                      <td class="text-xs text-slate-700">${inv.fecha_emision}</td>
-                      <td>
-                        <div class="text-xs text-slate-800">${inv.metodo_pago ? inv.metodo_pago.split('-')[0] : 'PUE'}</div>
-                        <div class="text-[11px] text-slate-500">${inv.forma_pago || 'Transferencia'}</div>
-                      </td>
-                      <td>
-                        <div class="text-xs text-slate-600">Sub: $${Number(inv.subtotal).toLocaleString('es-MX', { minimumFractionDigits: 2 })}</div>
-                        <div class="text-[11px] text-slate-500">IVA 16%: $${Number(inv.iva).toLocaleString('es-MX', { minimumFractionDigits: 2 })}</div>
-                      </td>
-                      <td>
-                        <div class="font-extrabold text-slate-900">$${Number(inv.monto_total).toLocaleString('es-MX', { minimumFractionDigits: 2 })}</div>
-                        <div class="text-[11px] text-slate-400">${inv.partidas ? inv.partidas.length : 0} conceptos</div>
-                      </td>
-                      <td>
-                        <span class="inline-block px-2.5 py-0.5 rounded-full text-xs font-bold ${
-                          inv.estado === 'Pagada' ? 'bg-emerald-100 text-emerald-800' :
-                          inv.estado === 'Emitida' ? 'bg-purple-100 text-purple-800' : 'bg-rose-100 text-rose-800'
-                        }">
-                          ${inv.estado}
-                        </span>
-                      </td>
-                      <td class="text-right whitespace-nowrap">
-                        <button onclick="FacturacionModule.viewFacturaFiscal(${inv.id_factura})" class="btn btn-secondary btn-sm" title="Ver Comprobante Fiscal / Imprimir PDF">
-                          ${Icons.get('printer', 'w-3.5 h-3.5 text-purple-700', 14)} Comprobante
-                        </button>
-                        ${inv.estado !== 'Pagada' ? `
-                          <button onclick="FacturacionModule.marcarPagada(${inv.id_factura})" class="btn btn-secondary btn-sm text-emerald-600 hover:text-emerald-700 ml-1" title="Registrar Cobro / Pagada">
-                            ${Icons.get('check-circle', 'w-3.5 h-3.5', 14)}
-                          </button>
-                        ` : ''}
-                      </td>
-                    </tr>
-                  `;
-                }).join('')}
+                ${list.length === 0 ? `
+                  <tr>
+                    <td colspan="7" class="text-center py-8 text-slate-400">No hay facturas registradas en la base de datos.</td>
+                  </tr>
+                ` : list.map(inv => `
+                  <tr>
+                    <td>
+                      <div class="font-mono font-bold text-purple-800">FAC-${inv.id_factura}</div>
+                    </td>
+                    <td class="font-mono text-xs text-blue-700 font-semibold">PED-${inv.id_pedido}</td>
+                    <td>
+                      <div class="font-bold text-slate-800 text-xs">${esc(inv.nombre_fiscal || inv.cliente_nombre || 'Cliente')}</div>
+                      <div class="font-mono text-[11px] text-slate-500">
+                        ${esc(inv.rfc || 'Sin RFC')} • ${esc(inv.tipo_persona || 'Moral')}
+                      </div>
+                    </td>
+                    <td class="text-xs text-slate-700 font-mono">${esc(inv.fecha_emision)}</td>
+                    <td class="text-xs text-slate-600">${Number(inv.total_conceptos || 0)} concepto(s)</td>
+                    <td>
+                      <div class="font-extrabold text-slate-900 font-mono">$${Number(inv.monto_total || 0).toLocaleString('es-MX', { minimumFractionDigits: 2 })}</div>
+                    </td>
+                    <td class="text-right whitespace-nowrap">
+                      <button onclick="FacturacionModule.viewFacturaFiscal(${inv.id_factura})" class="btn btn-secondary btn-sm" title="Ver Comprobante Fiscal / Imprimir PDF">
+                        ${Icons.get('printer', 'w-3.5 h-3.5 text-purple-700', 14)} Comprobante
+                      </button>
+                      <button onclick="FacturacionModule.cancelFactura(${inv.id_factura})" class="btn btn-secondary btn-sm p-1.5 text-slate-600 hover:text-red-600 ml-1" title="Cancelar / Eliminar Factura">
+                        ${Icons.get('trash-2', 'w-3.5 h-3.5', 14)}
+                      </button>
+                    </td>
+                  </tr>
+                `).join('')}
               </tbody>
             </table>
           </div>
@@ -102,174 +86,202 @@ const FacturacionModule = {
     `;
   },
 
-  marcarPagada(facturaId) {
-    DB.update('facturas', 'id_factura', facturaId, { estado: 'Pagada' });
-    Toast.success(`Factura marcada como PAGADA.`);
-    Router.refresh();
+  async cancelFactura(facturaId) {
+    if (!confirm(`¿Cancelar y eliminar la factura FAC-${facturaId} y sus partidas en MySQL?`)) {
+      return;
+    }
+
+    try {
+      await API.facturas.eliminar(facturaId);
+      Toast.info(`Factura FAC-${facturaId} cancelada en MySQL.`);
+      Router.refresh();
+    } catch (err) {
+      GestorErrores.procesarErrorApi(err);
+    }
   },
 
   // ==========================================
   // 2. Modal Nueva Factura Multilínea en Vivo
   // ==========================================
-  openNuevaFacturaModal() {
-    const clients = DB.getAllClientsWithFiscal();
-    const orders = DB.getAll('pedidos');
-    const products = DB.getAll('productos');
+  async openNuevaFacturaModal() {
+    try {
+      const [pedidos, clientes, productos] = await Promise.all([
+        API.pedidos.obtenerTodos(),
+        API.clientes.obtenerTodos(),
+        API.productos.obtenerTodos()
+      ]);
 
-    // Reset rows to 1 default row
-    this.tempInvoiceRows = [
-      {
-        id_producto: products[0] ? products[0].id_producto : 1,
-        codigo: products[0] ? products[0].codigo : 'PRD-01',
-        descripcion: products[0] ? products[0].descripcion : 'Producto Estándar',
-        cantidad: 1,
-        precio_unitario: products[0] ? products[0].precio_unitario : 1000,
-        descuento: 0
+      this.modalPedidos = Array.isArray(pedidos) ? pedidos : [];
+      this.modalClientes = Array.isArray(clientes) ? clientes : [];
+      this.modalProductos = Array.isArray(productos) ? productos : [];
+
+      if (this.modalPedidos.length === 0) {
+        GestorErrores.notificarErrorFuncional('USR-VAL-002', 'Debe existir al menos un Pedido formalizado para poder facturar.');
+        return;
       }
-    ];
+      if (this.modalProductos.length === 0) {
+        GestorErrores.notificarErrorFuncional('USR-VAL-002', 'Debe existir al menos un Producto en el catálogo.');
+        return;
+      }
 
-    const folioSug = `FAC-2026-${String(DB.getAll('facturas').length + 90).padStart(4, '0')}`;
+      const firstProd = this.modalProductos[0];
+      this.tempInvoiceRows = [
+        {
+          id_codigo: firstProd.id_codigo,
+          descripcion: firstProd.descripcion,
+          precio_unitario: Number(firstProd.precio_unitario) || 0,
+          descuento: 0
+        }
+      ];
 
-    const bodyHtml = `
-      <form id="form-factura" class="space-y-5" onsubmit="event.preventDefault(); FacturacionModule.saveNuevaFactura();">
-        <!-- Client & Header Config -->
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 p-4 bg-slate-50 border border-slate-200 rounded-lg">
-          <div>
-            <label class="form-label">Cliente Receptor *</label>
-            <select id="fac-cliente" required class="form-select" onchange="FacturacionModule.onClientChange(this.value)">
-              ${clients.map(c => `
-                <option value="${c.id_cliente}">${c.nombre_comercial} (${c.fiscal ? c.fiscal.rfc : 'Sin RFC'})</option>
-              `).join('')}
-            </select>
+      const esc = (v) => App.escapeHtml(v);
+      const bodyHtml = `
+        <form id="form-factura" class="space-y-5" onsubmit="event.preventDefault(); FacturacionModule.saveNuevaFactura();">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 p-4 bg-slate-50 border border-slate-200 rounded-lg">
+            <div>
+              <label class="form-label">Pedido Comercial Asociado *</label>
+              <select id="fac-pedido" required class="form-select" onchange="FacturacionModule.onPedidoChange(this.value)">
+                ${this.modalPedidos.map(o => `
+                  <option value="${o.id_pedido}">PED-${o.id_pedido} • ${esc(o.cliente_nombre || 'Cliente')} (${esc(o.estado)})</option>
+                `).join('')}
+              </select>
+            </div>
+
+            <div>
+              <label class="form-label">Fecha de Emisión *</label>
+              <input type="date" id="fac-fecha" required class="form-control" value="${new Date().toISOString().split('T')[0]}" />
+            </div>
+
+            <div id="fac-fiscal-preview" class="sm:col-span-2"></div>
           </div>
 
+          <!-- Dynamic Multi-line Detail Items (Factura_detalle) -->
           <div>
-            <label class="form-label">Pedido Asociado (Opcional)</label>
-            <select id="fac-pedido" class="form-select">
-              <option value="">Sin pedido directo</option>
-              ${orders.map(o => `<option value="${o.id_pedido}">PED-${o.id_pedido} ($${o.total})</option>`).join('')}
-            </select>
+            <div class="flex items-center justify-between mb-2">
+              <label class="text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
+                ${Icons.get('receipt', 'w-4 h-4 text-purple-600', 16)}
+                Partidas de la Factura (Factura_detalle)
+              </label>
+              <button type="button" onclick="FacturacionModule.addInvoiceRow()" class="btn btn-secondary btn-sm text-xs">
+                ${Icons.get('plus', 'w-3.5 h-3.5', 14)} Agregar Partida
+              </button>
+            </div>
+
+            <div class="border border-slate-200 rounded-lg overflow-hidden">
+              <table class="w-full text-xs">
+                <thead class="bg-slate-100 text-slate-600 font-semibold uppercase text-[11px]">
+                  <tr>
+                    <th class="p-2.5 text-left">Producto (PRD-ID)</th>
+                    <th class="p-2.5 w-32 text-right">P. Unitario ($)</th>
+                    <th class="p-2.5 w-28 text-right">Descuento ($)</th>
+                    <th class="p-2.5 w-32 text-right">Importe ($)</th>
+                    <th class="p-2.5 w-10"></th>
+                  </tr>
+                </thead>
+                <tbody id="invoice-rows-tbody"></tbody>
+              </table>
+            </div>
           </div>
 
-          <div>
-            <label class="form-label">Folio Interno *</label>
-            <input type="text" id="fac-folio" required class="form-control font-mono font-bold" value="${folioSug}" />
+          <!-- Live Totals Box -->
+          <div class="p-4 bg-purple-50 border border-purple-200 rounded-lg flex flex-col sm:flex-row justify-between items-center gap-4">
+            <div class="text-xs text-purple-900">
+              <strong>Cálculo Automático SAT:</strong> Subtotal = Σ(P. Unitario − Descuento) | IVA = Subtotal × 16%
+            </div>
+            <div class="w-full sm:w-64 space-y-1.5 text-xs text-right">
+              <div class="flex justify-between text-slate-600">
+                <span>Subtotal:</span>
+                <span class="font-mono font-bold" id="fac-calc-subtotal">$0.00</span>
+              </div>
+              <div class="flex justify-between text-slate-600">
+                <span>Descuento Total:</span>
+                <span class="font-mono" id="fac-calc-descuento">-$0.00</span>
+              </div>
+              <div class="flex justify-between text-slate-600">
+                <span>IVA Trasladado (16%):</span>
+                <span class="font-mono font-bold" id="fac-calc-iva">$0.00</span>
+              </div>
+              <div class="flex justify-between text-slate-900 text-sm font-extrabold pt-1.5 border-t border-purple-200">
+                <span>Monto Total:</span>
+                <span class="font-mono text-purple-700" id="fac-calc-total">$0.00</span>
+              </div>
+            </div>
           </div>
-        </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <div>
-            <label class="form-label">Fecha de Emisión *</label>
-            <input type="date" id="fac-fecha" required class="form-control" value="${new Date().toISOString().split('T')[0]}" />
-          </div>
-          <div>
-            <label class="form-label">Método de Pago *</label>
-            <select id="fac-metodo" class="form-select">
-              <option value="PUE - Pago en una sola exhibición">PUE - Pago en una sola exhibición</option>
-              <option value="PPD - Pago en parcialidades o diferido">PPD - Pago en parcialidades o diferido</option>
-            </select>
-          </div>
-          <div>
-            <label class="form-label">Forma de Pago *</label>
-            <select id="fac-forma" class="form-select">
-              <option value="03 - Transferencia electrónica">03 - Transferencia electrónica</option>
-              <option value="01 - Efectivo">01 - Efectivo</option>
-              <option value="04 - Tarjeta de crédito">04 - Tarjeta de crédito</option>
-              <option value="99 - Por definir">99 - Por definir</option>
-            </select>
-          </div>
-        </div>
-
-        <!-- Dynamic Multi-line Detail Items (Factura_detalle) -->
-        <div>
-          <div class="flex items-center justify-between mb-2">
-            <label class="text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
-              ${Icons.get('receipt', 'w-4 h-4 text-purple-600', 16)}
-              Conceptos y Partidas de la Factura (Factura_detalle)
-            </label>
-            <button type="button" onclick="FacturacionModule.addInvoiceRow()" class="btn btn-secondary btn-sm text-xs">
-              ${Icons.get('plus', 'w-3.5 h-3.5', 14)} Agregar Partida
+          <div class="pt-4 border-t border-slate-200 flex justify-end gap-3">
+            <button type="button" class="btn btn-secondary" onclick="Modal.close()">Cancelar</button>
+            <button type="submit" id="btn-save-factura" class="btn text-white" style="background-color: var(--mod-facturacion);">
+              Emitir Factura en MySQL
             </button>
           </div>
+        </form>
+      `;
 
-          <div class="border border-slate-200 rounded-lg overflow-hidden">
-            <table class="w-full text-xs">
-              <thead class="bg-slate-100 text-slate-600 font-semibold uppercase text-[11px]">
-                <tr>
-                  <th class="p-2.5 text-left">Producto / Código</th>
-                  <th class="p-2.5 text-left">Descripción Concepto</th>
-                  <th class="p-2.5 w-20 text-center">Cant.</th>
-                  <th class="p-2.5 w-28 text-right">P. Unitario ($)</th>
-                  <th class="p-2.5 w-24 text-right">Desc. ($)</th>
-                  <th class="p-2.5 w-28 text-right">Importe ($)</th>
-                  <th class="p-2.5 w-10"></th>
-                </tr>
-              </thead>
-              <tbody id="invoice-rows-tbody">
-                <!-- Injected via updateRowsDOM() -->
-              </tbody>
-            </table>
-          </div>
-        </div>
+      Modal.open({
+        title: 'Emitir Nueva Factura Fiscal',
+        body: bodyHtml,
+        size: 'xl'
+      });
 
-        <!-- Live Totals Box -->
-        <div class="p-4 bg-purple-50 border border-purple-200 rounded-lg flex flex-col sm:flex-row justify-between items-center gap-4">
-          <div class="text-xs text-purple-900">
-            <strong>Cálculo Automático SAT:</strong> Subtotal = Σ(Cant * P.Unit - Desc) | IVA = Subtotal * 16%
-          </div>
-          <div class="w-full sm:w-64 space-y-1.5 text-xs text-right">
-            <div class="flex justify-between text-slate-600">
-              <span>Subtotal:</span>
-              <span class="font-mono font-bold" id="fac-calc-subtotal">$0.00</span>
-            </div>
-            <div class="flex justify-between text-slate-600">
-              <span>Descuento Total:</span>
-              <span class="font-mono" id="fac-calc-descuento">-$0.00</span>
-            </div>
-            <div class="flex justify-between text-slate-600">
-              <span>IVA Trasladado (16%):</span>
-              <span class="font-mono font-bold" id="fac-calc-iva">$0.00</span>
-            </div>
-            <div class="flex justify-between text-slate-900 text-sm font-extrabold pt-1.5 border-t border-purple-200">
-              <span>Monto Total:</span>
-              <span class="font-mono text-purple-700" id="fac-calc-total">$0.00</span>
-            </div>
-          </div>
-        </div>
-
-        <div class="pt-4 border-t border-slate-200 flex justify-end gap-3">
-          <button type="button" class="btn btn-secondary" onclick="Modal.close()">Cancelar</button>
-          <button type="submit" class="btn text-white" style="background-color: var(--mod-facturacion);">
-            Emitir & Timbrar Factura
-          </button>
-        </div>
-      </form>
-    `;
-
-    Modal.open({
-      title: 'Emitir Nueva Factura Fiscal Electrónica',
-      body: bodyHtml,
-      size: 'xl'
-    });
-
-    this.renderRowsDOM();
-    this.recalcTotals();
+      this.onPedidoChange(this.modalPedidos[0].id_pedido);
+      this.renderRowsDOM();
+      this.recalcTotals();
+    } catch (err) {
+      GestorErrores.procesarErrorApi(err);
+    }
   },
 
-  onClientChange(clientId) {
-    // Optional client auto-fill updates
+  getSelectedClientFiscal() {
+    const pedidoId = document.getElementById('fac-pedido')?.value;
+    const pedido = this.modalPedidos.find(p => String(p.id_pedido) === String(pedidoId));
+    if (!pedido) return null;
+    const cliente = this.modalClientes.find(c => String(c.id_cliente) === String(pedido.id_cliente));
+    return { pedido, cliente };
+  },
+
+  onPedidoChange(pedidoId) {
+    const previewEl = document.getElementById('fac-fiscal-preview');
+    const btnSave = document.getElementById('btn-save-factura');
+    if (!previewEl) return;
+
+    const info = this.getSelectedClientFiscal();
+    const esc = (v) => App.escapeHtml(v);
+
+    if (!info || !info.cliente || !info.cliente.id_dato_fiscal) {
+      previewEl.innerHTML = `
+        <div class="p-3 bg-rose-50 border border-rose-200 rounded text-xs text-rose-800">
+          <strong>Faltan datos fiscales:</strong> El cliente de este pedido aún no tiene RFC / datos fiscales registrados en <code>Clientes_datos_fiscales</code>. Regístralos en <a href="#ventas/clientes" onclick="Modal.close()" class="underline font-bold">Clientes & Fiscal</a> para poder emitir la factura.
+        </div>
+      `;
+      if (btnSave) btnSave.disabled = true;
+      return;
+    }
+
+    const c = info.cliente;
+    previewEl.innerHTML = `
+      <div class="p-3 bg-white border border-slate-200 rounded text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div>
+          <span class="text-[11px] text-slate-400 font-bold uppercase block">Receptor Fiscal (Clientes_datos_fiscales #${c.id_dato_fiscal})</span>
+          <span class="font-bold text-slate-800">${esc(c.nombre_fiscal || c.nombre)}</span>
+          <span class="text-slate-500 ml-1">(${esc(c.tipo_persona || 'Moral')})</span>
+        </div>
+        <div class="text-left sm:text-right font-mono">
+          <div class="font-bold text-purple-800">RFC: ${esc(c.rfc)}</div>
+          <div class="text-[11px] text-slate-500">${esc(c.uso_cfdi || 'G03')} • CP ${esc(c.codigo_postal || 'N/A')}</div>
+        </div>
+      </div>
+    `;
+    if (btnSave) btnSave.disabled = false;
   },
 
   addInvoiceRow() {
-    const products = DB.getAll('productos');
-    const p = products[this.tempInvoiceRows.length % products.length] || { id_producto: 1, codigo: 'PRD-01', descripcion: 'Insumo', precio_unitario: 500 };
+    if (this.modalProductos.length === 0) return;
+    const p = this.modalProductos[this.tempInvoiceRows.length % this.modalProductos.length];
 
     this.tempInvoiceRows.push({
-      id_producto: p.id_producto,
-      codigo: p.codigo,
+      id_codigo: p.id_codigo,
       descripcion: p.descripcion,
-      cantidad: 1,
-      precio_unitario: p.precio_unitario,
+      precio_unitario: Number(p.precio_unitario) || 0,
       descuento: 0
     });
 
@@ -288,21 +300,16 @@ const FacturacionModule = {
   },
 
   updateRowField(index, field, value) {
-    if (field === 'cantidad' || field === 'precio_unitario' || field === 'descuento') {
-      this.tempInvoiceRows[index][field] = parseFloat(value) || 0;
-    } else {
-      this.tempInvoiceRows[index][field] = value;
-    }
+    this.tempInvoiceRows[index][field] = parseFloat(value) || 0;
     this.recalcTotals();
   },
 
-  onProductSelect(index, productId) {
-    const p = DB.getById('productos', 'id_producto', productId);
+  onProductSelect(index, idCodigo) {
+    const p = this.modalProductos.find(item => String(item.id_codigo) === String(idCodigo));
     if (!p) return;
-    this.tempInvoiceRows[index].id_producto = p.id_producto;
-    this.tempInvoiceRows[index].codigo = p.codigo;
+    this.tempInvoiceRows[index].id_codigo = p.id_codigo;
     this.tempInvoiceRows[index].descripcion = p.descripcion;
-    this.tempInvoiceRows[index].precio_unitario = p.precio_unitario;
+    this.tempInvoiceRows[index].precio_unitario = Number(p.precio_unitario) || 0;
     this.renderRowsDOM();
     this.recalcTotals();
   },
@@ -310,37 +317,28 @@ const FacturacionModule = {
   renderRowsDOM() {
     const tbody = document.getElementById('invoice-rows-tbody');
     if (!tbody) return;
-
-    const products = DB.getAll('productos');
+    const esc = (v) => App.escapeHtml(v);
 
     tbody.innerHTML = this.tempInvoiceRows.map((row, idx) => {
-      const lineTotal = Math.max(0, (row.cantidad * row.precio_unitario) - row.descuento);
+      const lineTotal = Math.max(0, (Number(row.precio_unitario) || 0) - (Number(row.descuento) || 0));
 
       return `
         <tr class="border-b border-slate-100 bg-white">
           <td class="p-2">
             <select class="form-select text-xs py-1" onchange="FacturacionModule.onProductSelect(${idx}, this.value)">
-              ${products.map(p => `
-                <option value="${p.id_producto}" ${String(p.id_producto) === String(row.id_producto) ? 'selected' : ''}>
-                  ${p.codigo} - ${p.descripcion.substring(0, 24)}...
+              ${this.modalProductos.map(p => `
+                <option value="${p.id_codigo}" ${String(p.id_codigo) === String(row.id_codigo) ? 'selected' : ''}>
+                  PRD-${p.id_codigo} - ${esc(p.descripcion)}
                 </option>
               `).join('')}
             </select>
           </td>
           <td class="p-2">
-            <input type="text" class="form-control text-xs py-1" value="${row.descripcion}" 
-              oninput="FacturacionModule.updateRowField(${idx}, 'descripcion', this.value)" />
-          </td>
-          <td class="p-2">
-            <input type="number" step="0.1" min="0.1" class="form-control text-xs py-1 text-center" value="${row.cantidad}" 
-              oninput="FacturacionModule.updateRowField(${idx}, 'cantidad', this.value)" />
-          </td>
-          <td class="p-2">
-            <input type="number" step="0.01" min="0" class="form-control text-xs py-1 text-right" value="${row.precio_unitario}" 
+            <input type="number" step="0.01" min="0" class="form-control text-xs py-1 text-right font-mono" value="${row.precio_unitario}"
               oninput="FacturacionModule.updateRowField(${idx}, 'precio_unitario', this.value)" />
           </td>
           <td class="p-2">
-            <input type="number" step="0.01" min="0" class="form-control text-xs py-1 text-right" value="${row.descuento}" 
+            <input type="number" step="0.01" min="0" class="form-control text-xs py-1 text-right font-mono" value="${row.descuento}"
               oninput="FacturacionModule.updateRowField(${idx}, 'descuento', this.value)" />
           </td>
           <td class="p-2 text-right font-mono font-bold text-slate-800" id="row-line-total-${idx}">
@@ -361,12 +359,12 @@ const FacturacionModule = {
     let totalDiscount = 0;
 
     this.tempInvoiceRows.forEach((row, idx) => {
-      const lineSub = (Number(row.cantidad) || 0) * (Number(row.precio_unitario) || 0);
-      const lineDesc = Number(row.descuento) || 0;
-      const lineTot = Math.max(0, lineSub - lineDesc);
+      const precio = Number(row.precio_unitario) || 0;
+      const desc = Number(row.descuento) || 0;
+      const lineTot = Math.max(0, precio - desc);
 
       subtotal += lineTot;
-      totalDiscount += lineDesc;
+      totalDiscount += desc;
 
       const lineEl = document.getElementById(`row-line-total-${idx}`);
       if (lineEl) {
@@ -375,7 +373,7 @@ const FacturacionModule = {
     });
 
     const iva = subtotal * 0.16;
-    const total = subtotal + iva;
+    const total = Number((subtotal + iva).toFixed(2));
 
     const elSub = document.getElementById('fac-calc-subtotal');
     const elDesc = document.getElementById('fac-calc-descuento');
@@ -390,235 +388,176 @@ const FacturacionModule = {
     return { subtotal, totalDiscount, iva, total };
   },
 
-  saveNuevaFactura() {
-    const clientId = parseInt(document.getElementById('fac-cliente').value, 10);
-    const pedidoIdRaw = document.getElementById('fac-pedido').value;
-    const pedidoId = pedidoIdRaw ? parseInt(pedidoIdRaw, 10) : null;
-    const folio = document.getElementById('fac-folio').value.trim();
-    const fecha = document.getElementById('fac-fecha').value;
-    const metodo = document.getElementById('fac-metodo').value;
-    const forma = document.getElementById('fac-forma').value;
+  async saveNuevaFactura() {
+    const info = this.getSelectedClientFiscal();
+    const fecha = document.getElementById('fac-fecha')?.value || '';
 
-    const { subtotal, totalDiscount, iva, total } = this.recalcTotals();
+    if (!info || !info.pedido) {
+      GestorErrores.notificarErrorFuncional('USR-VAL-001', 'Selecciona un pedido válido.');
+      return;
+    }
+    if (!info.cliente || !info.cliente.id_dato_fiscal) {
+      GestorErrores.notificarErrorFuncional('USR-VAL-002', 'El cliente del pedido no tiene datos fiscales registrados.');
+      return;
+    }
 
+    const { total } = this.recalcTotals();
     if (total <= 0) {
       GestorErrores.notificarErrorFuncional('USR-VAL-006', 'El importe total de la factura debe ser mayor a cero.');
       return;
     }
 
-    // Generate simulated SAT UUID
-    const uuid = '4A' + Math.random().toString(36).substring(2, 6).toUpperCase() + '-' +
-                 Math.random().toString(36).substring(2, 6).toUpperCase() + '-' +
-                 Math.random().toString(36).substring(2, 6).toUpperCase() + '-' +
-                 Math.random().toString(36).substring(2, 6).toUpperCase() + '-' +
-                 Math.random().toString(36).substring(2, 14).toUpperCase();
+    const btn = document.getElementById('btn-save-factura');
+    if (btn) { btn.disabled = true; btn.textContent = 'Emitiendo...'; }
 
-    // 1. Insert Factura Header
-    const newInvoice = DB.insert('facturas', {
-      id_cliente: clientId,
-      id_pedido: pedidoId,
-      folio_fiscal: folio,
-      uuid_sat: uuid,
-      fecha_emision: fecha,
-      metodo_pago: metodo,
-      forma_pago: forma,
-      subtotal: subtotal,
-      descuento: totalDiscount,
-      iva: iva,
-      monto_total: total,
-      estado: 'Emitida',
-      notas: 'Comprobante fiscal digital por internet generado por ERP Client-Side.'
-    }, 'id_factura');
-
-    // 2. Insert Factura_detalle rows
-    this.tempInvoiceRows.forEach(row => {
-      const importe = Math.max(0, (row.cantidad * row.precio_unitario) - row.descuento);
-      DB.insert('factura_detalle', {
-        id_factura: newInvoice.id_factura,
-        id_producto: row.id_producto,
-        codigo: row.codigo,
-        descripcion: row.descripcion,
-        cantidad: row.cantidad,
-        precio_unitario: row.precio_unitario,
-        descuento: row.descuento,
-        importe: importe
-      }, 'id_detalle');
-    });
-
-    // 3. Send to MySQL Backend API
-    if (window.API && window.API.facturas) {
-      const fiscalData = DB.getAll('clientes_datos_fiscales').find(f => String(f.id_cliente) === String(clientId));
-      API.facturas.create({
-        id_pedido: pedidoId || 401,
-        id_dato_fiscal: fiscalData ? (fiscalData.id_dato_fiscal || fiscalData.id_fiscal) : 1,
+    try {
+      const res = await API.facturas.crear({
+        id_pedido: info.pedido.id_pedido,
+        id_dato_fiscal: info.cliente.id_dato_fiscal,
+        fecha_emision: fecha,
         monto_total: total,
         partidas: this.tempInvoiceRows.map(r => ({
-          id_codigo: r.id_producto,
-          precio_unitario: r.precio_unitario,
-          descuento: r.descuento
+          id_codigo: r.id_codigo,
+          precio_unitario: Number(r.precio_unitario) || 0,
+          descuento: Number(r.descuento) || 0
         }))
-      }).catch(err => console.warn("API Facturación:", err));
+      });
+
+      Toast.success(`Factura FAC-${res.id_factura} emitida exitosamente en MySQL.`);
+      Modal.close();
+      Router.refresh();
+      await this.viewFacturaFiscal(res.id_factura);
+    } catch (err) {
+      GestorErrores.procesarErrorApi(err);
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = 'Emitir Factura en MySQL'; }
     }
-
-    Toast.success(`Factura ${folio} timbrada y emitida exitosamente.`);
-    Modal.close();
-    Router.refresh();
-
-    // Offer immediate view
-    setTimeout(() => {
-      this.viewFacturaFiscal(newInvoice.id_factura);
-    }, 400);
   },
 
   // ==========================================
-  // 3. Vista Previa Visual Comprobante SAT (PDF Ready)
+  // 3. Vista Previa Visual Comprobante Fiscal
   // ==========================================
-  viewFacturaFiscal(facturaId) {
-    const inv = DB.getInvoiceWithDetails(facturaId);
-    if (!inv) return;
+  async viewFacturaFiscal(facturaId) {
+    try {
+      const inv = await API.facturas.obtenerPorId(facturaId);
+      const esc = (v) => App.escapeHtml(v);
+      const partidas = Array.isArray(inv.partidas) ? inv.partidas : [];
 
-    const client = inv.client || {};
-    const fiscal = client.fiscal || {};
+      const montoTotal = Number(inv.monto_total || 0);
+      const totalDescuento = partidas.reduce((acc, p) => acc + Number(p.descuento || 0), 0);
+      const subtotal = montoTotal / 1.16;
+      const iva = montoTotal - subtotal;
 
-    const bodyHtml = `
-      <div id="invoice-print-area" class="p-6 bg-white border border-slate-200 rounded-lg text-slate-800 space-y-6 text-xs">
-        <!-- Emisor & Receptor Headers -->
-        <div class="flex justify-between items-start border-b border-slate-200 pb-5">
-          <div>
-            <div class="flex items-center gap-2">
-              <div class="w-8 h-8 rounded-lg bg-blue-700 text-white flex items-center justify-center font-bold text-sm">
-                ERP
+      const bodyHtml = `
+        <div id="invoice-print-area" class="p-6 bg-white border border-slate-200 rounded-lg text-slate-800 space-y-6 text-xs">
+          <!-- Emisor & Receptor Headers -->
+          <div class="flex justify-between items-start border-b border-slate-200 pb-5">
+            <div>
+              <div class="flex items-center gap-2">
+                <div class="w-8 h-8 rounded-lg bg-blue-700 text-white flex items-center justify-center font-bold text-sm">
+                  ERP
+                </div>
+                <h3 class="text-base font-black text-slate-900">COMPROBANTE FISCAL</h3>
               </div>
-              <h3 class="text-base font-black text-slate-900">SISTEMAS & ESTRUCTURAS INDUSTRIALES S.A. DE C.V.</h3>
+              <p class="text-slate-600 mt-1">Pedido Origen: <strong class="font-mono">PED-${inv.id_pedido}</strong></p>
+              <p class="text-slate-500">Registro BD: <strong class="font-mono">Factura_cabecero #${inv.id_factura}</strong></p>
             </div>
-            <p class="text-slate-600 mt-1">RFC: <strong>SEI120405TX9</strong></p>
-            <p class="text-slate-500">Régimen Fiscal: 601 - General de Ley Personas Morales</p>
-            <p class="text-slate-500">Lugar de Expedición: 64000 Monterrey, N.L., México</p>
+
+            <div class="text-right">
+              <span class="inline-block px-3 py-1 bg-purple-100 text-purple-900 rounded font-bold text-xs uppercase mb-1">
+                FACTURA FISCAL
+              </span>
+              <div class="font-mono font-bold text-lg text-slate-900">FAC-${inv.id_factura}</div>
+              <div class="text-[11px] text-slate-500 mt-0.5 font-mono">Fecha Emisión: ${esc(inv.fecha_emision)}</div>
+            </div>
           </div>
 
-          <div class="text-right">
-            <span class="inline-block px-3 py-1 bg-purple-100 text-purple-900 rounded font-bold text-xs uppercase mb-1">
-              FACTURA ELECTRÓNICA CFDI 4.0
-            </span>
-            <div class="font-mono font-bold text-lg text-slate-900">${inv.folio_fiscal}</div>
-            <div class="text-[11px] text-slate-500 mt-0.5">Fecha: ${inv.fecha_emision}</div>
-            <div class="text-[11px] text-slate-500 font-mono mt-0.5">Folio Fiscal UUID:</div>
-            <div class="text-[10px] font-mono text-purple-700 select-all">${inv.uuid_sat || '7F3E2A10-B98A-427C-6D5E-4F3A2B1C0D9E'}</div>
+          <!-- Receptor Box -->
+          <div class="p-4 bg-slate-50 rounded-lg border border-slate-200 grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <span class="text-[11px] font-bold uppercase text-slate-400 block mb-1">DATOS DEL RECEPTOR (CLIENTE)</span>
+              <div class="font-bold text-slate-900 text-sm">${esc(inv.nombre_fiscal || inv.cliente_nombre)}</div>
+              <div class="font-mono font-semibold text-slate-700 mt-0.5">RFC: ${esc(inv.rfc)} (${esc(inv.tipo_persona || 'Moral')})</div>
+              <div class="text-slate-600 mt-0.5">${esc(inv.direccion_fiscal || 'Domicilio fiscal no especificado')}</div>
+            </div>
+            <div>
+              <span class="text-[11px] font-bold uppercase text-slate-400 block mb-1">DATOS TRIBUTARIOS</span>
+              <div>Régimen Fiscal: <strong>${esc(inv.regimen_fiscal || 'No especificado')}</strong></div>
+              <div>Código Postal: <strong>${esc(inv.codigo_postal || 'N/A')}</strong></div>
+              <div>Uso de CFDI: <strong>${esc(inv.uso_cfdi || 'G03')}</strong></div>
+            </div>
           </div>
-        </div>
 
-        <!-- Receptor Box -->
-        <div class="p-4 bg-slate-50 rounded-lg border border-slate-200 grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div>
-            <span class="text-[11px] font-bold uppercase text-slate-400 block mb-1">DATOS DEL RECEPTOR (CLIENTE)</span>
-            <div class="font-bold text-slate-900 text-sm">${client.razon_social || client.nombre_comercial}</div>
-            <div class="font-mono font-semibold text-slate-700 mt-0.5">RFC: ${fiscal.rfc || 'XAXX010101000'}</div>
-            <div class="text-slate-600 mt-0.5">${fiscal.direccion_fiscal || 'Domicilio no especificado'}</div>
-          </div>
-          <div>
-            <span class="text-[11px] font-bold uppercase text-slate-400 block mb-1">DATOS TRIBUTARIOS</span>
-            <div>Régimen Fiscal: <strong>${fiscal.regimen_fiscal || '601'}</strong></div>
-            <div>Código Postal: <strong>${fiscal.codigo_postal || 'N/A'}</strong></div>
-            <div>Uso de CFDI: <strong>${fiscal.uso_cfdi || 'G01 - Adquisición de mercancías'}</strong></div>
-            <div>Método de Pago: <strong>${inv.metodo_pago}</strong></div>
-            <div>Forma de Pago: <strong>${inv.forma_pago}</strong></div>
-          </div>
-        </div>
-
-        <!-- Detail Table -->
-        <table class="w-full border-collapse">
-          <thead>
-            <tr class="border-y border-slate-300 bg-slate-100 text-[11px] font-bold uppercase text-slate-700">
-              <th class="p-2 text-left">Código / Clave</th>
-              <th class="p-2 text-left">Descripción del Producto / Servicio</th>
-              <th class="p-2 text-center">Cant.</th>
-              <th class="p-2 text-right">P. Unitario</th>
-              <th class="p-2 text-right">Descuento</th>
-              <th class="p-2 text-right">Importe</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${inv.partidas && inv.partidas.length > 0 ? inv.partidas.map(p => `
-              <tr class="border-b border-slate-200">
-                <td class="p-2 font-mono text-[11px] text-slate-600">${p.codigo}</td>
-                <td class="p-2 font-medium text-slate-900">${p.descripcion}</td>
-                <td class="p-2 text-center">${p.cantidad}</td>
-                <td class="p-2 text-right font-mono">$${Number(p.precio_unitario).toLocaleString('es-MX', { minimumFractionDigits: 2 })}</td>
-                <td class="p-2 text-right font-mono text-slate-500">-$${Number(p.descuento).toLocaleString('es-MX', { minimumFractionDigits: 2 })}</td>
-                <td class="p-2 text-right font-mono font-bold">$${Number(p.importe).toLocaleString('es-MX', { minimumFractionDigits: 2 })}</td>
+          <!-- Detail Table -->
+          <table class="w-full border-collapse">
+            <thead>
+              <tr class="border-y border-slate-300 bg-slate-100 text-[11px] font-bold uppercase text-slate-700">
+                <th class="p-2 text-left">Código</th>
+                <th class="p-2 text-left">Descripción del Producto / Servicio</th>
+                <th class="p-2 text-left">Unidad / Tipo</th>
+                <th class="p-2 text-right">P. Unitario</th>
+                <th class="p-2 text-right">Descuento</th>
+                <th class="p-2 text-right">Importe</th>
               </tr>
-            `).join('') : `
-              <tr><td colspan="6" class="p-4 text-center text-slate-400">Sin partidas registradas</td></tr>
-            `}
-          </tbody>
-        </table>
-
-        <!-- Totals & SAT Stamps -->
-        <div class="flex flex-col sm:flex-row justify-between gap-6 pt-2">
-          <!-- QR Code & SAT Seal -->
-          <div class="sm:flex-1 flex gap-4 items-center">
-            <div class="w-24 h-24 border border-slate-300 p-1.5 rounded flex items-center justify-center bg-white flex-shrink-0">
-              <!-- Crisp Simulated SVG QR -->
-              <svg viewBox="0 0 100 100" class="w-full h-full text-slate-900">
-                <rect x="5" y="5" width="25" height="25" fill="currentColor"/>
-                <rect x="10" y="10" width="15" height="15" fill="white"/>
-                <rect x="13" y="13" width="9" height="9" fill="currentColor"/>
-                <rect x="70" y="5" width="25" height="25" fill="currentColor"/>
-                <rect x="75" y="10" width="15" height="15" fill="white"/>
-                <rect x="78" y="13" width="9" height="9" fill="currentColor"/>
-                <rect x="5" y="70" width="25" height="25" fill="currentColor"/>
-                <rect x="10" y="75" width="15" height="15" fill="white"/>
-                <rect x="13" y="78" width="9" height="9" fill="currentColor"/>
-                <rect x="40" y="10" width="8" height="8" fill="currentColor"/>
-                <rect x="55" y="20" width="8" height="8" fill="currentColor"/>
-                <rect x="40" y="40" width="20" height="20" fill="currentColor"/>
-                <rect x="70" y="50" width="10" height="10" fill="currentColor"/>
-                <rect x="45" y="70" width="15" height="10" fill="currentColor"/>
-                <rect x="75" y="75" width="18" height="18" fill="currentColor"/>
-              </svg>
-            </div>
-            <div class="text-[10px] text-slate-500 font-mono space-y-1">
-              <div><strong>Cadena Original SAT:</strong> ||1.1|${inv.uuid_sat || '4A8F-99B1'}|2026-09-30|SEI120405TX9|...</div>
-              <div><strong>Sello Digital CFDI:</strong> MIIEowIBAAKCAQEA0G9rB5L9mK6v3tQ2P1X8Y7Z6W5V4U...</div>
-              <div>Este documento es una representación impresa de un CFDI versión 4.0</div>
-            </div>
-          </div>
+            </thead>
+            <tbody>
+              ${partidas.length > 0 ? partidas.map(p => {
+                const importe = Math.max(0, Number(p.precio_unitario || 0) - Number(p.descuento || 0));
+                return `
+                  <tr class="border-b border-slate-200">
+                    <td class="p-2 font-mono text-[11px] text-slate-600">PRD-${p.id_codigo}</td>
+                    <td class="p-2 font-medium text-slate-900">${esc(p.descripcion)}</td>
+                    <td class="p-2 text-slate-600">${esc(p.unidad_medida || '')} • ${esc(p.tipo || '')}</td>
+                    <td class="p-2 text-right font-mono">$${Number(p.precio_unitario || 0).toLocaleString('es-MX', { minimumFractionDigits: 2 })}</td>
+                    <td class="p-2 text-right font-mono text-slate-500">-$${Number(p.descuento || 0).toLocaleString('es-MX', { minimumFractionDigits: 2 })}</td>
+                    <td class="p-2 text-right font-mono font-bold">$${importe.toLocaleString('es-MX', { minimumFractionDigits: 2 })}</td>
+                  </tr>
+                `;
+              }).join('') : `
+                <tr><td colspan="6" class="p-4 text-center text-slate-400">Sin partidas registradas</td></tr>
+              `}
+            </tbody>
+          </table>
 
           <!-- Total Calculation Summary -->
-          <div class="w-full sm:w-64 space-y-1.5 text-xs text-right border-t sm:border-t-0 pt-2 sm:pt-0">
-            <div class="flex justify-between">
-              <span class="text-slate-500">Subtotal:</span>
-              <span class="font-mono font-bold">$${Number(inv.subtotal).toLocaleString('es-MX', { minimumFractionDigits: 2 })}</span>
-            </div>
-            <div class="flex justify-between">
-              <span class="text-slate-500">Descuento:</span>
-              <span class="font-mono text-slate-500">-$${Number(inv.descuento || 0).toLocaleString('es-MX', { minimumFractionDigits: 2 })}</span>
-            </div>
-            <div class="flex justify-between">
-              <span class="text-slate-500">IVA Trasladado (16%):</span>
-              <span class="font-mono font-bold">$${Number(inv.iva).toLocaleString('es-MX', { minimumFractionDigits: 2 })}</span>
-            </div>
-            <div class="flex justify-between text-sm font-extrabold text-slate-900 pt-2 border-t border-slate-300">
-              <span>Total:</span>
-              <span class="font-mono text-purple-800">$${Number(inv.monto_total).toLocaleString('es-MX', { minimumFractionDigits: 2 })} MXN</span>
+          <div class="flex justify-end pt-2">
+            <div class="w-full sm:w-64 space-y-1.5 text-xs text-right border-t sm:border-t-0 pt-2 sm:pt-0">
+              <div class="flex justify-between">
+                <span class="text-slate-500">Subtotal (base):</span>
+                <span class="font-mono font-bold">$${subtotal.toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+              </div>
+              <div class="flex justify-between">
+                <span class="text-slate-500">Descuento:</span>
+                <span class="font-mono text-slate-500">-$${totalDescuento.toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+              </div>
+              <div class="flex justify-between">
+                <span class="text-slate-500">IVA Trasladado (16%):</span>
+                <span class="font-mono font-bold">$${iva.toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+              </div>
+              <div class="flex justify-between text-sm font-extrabold text-slate-900 pt-2 border-t border-slate-300">
+                <span>Total:</span>
+                <span class="font-mono text-purple-800">$${montoTotal.toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} MXN</span>
+              </div>
             </div>
           </div>
         </div>
-      </div>
 
-      <div class="no-print pt-4 border-t border-slate-200 flex justify-between items-center">
-        <button type="button" class="btn btn-secondary" onclick="Modal.close()">Cerrar</button>
-        <button type="button" class="btn btn-primary" onclick="window.print()">
-          ${Icons.get('printer', 'w-4 h-4', 16)} Imprimir / Exportar a PDF
-        </button>
-      </div>
-    `;
+        <div class="no-print pt-4 border-t border-slate-200 flex justify-between items-center">
+          <button type="button" class="btn btn-secondary" onclick="Modal.close()">Cerrar</button>
+          <button type="button" class="btn btn-primary" onclick="window.print()">
+            ${Icons.get('printer', 'w-4 h-4', 16)} Imprimir / Exportar a PDF
+          </button>
+        </div>
+      `;
 
-    Modal.open({
-      title: `Representación Impresa CFDI: ${inv.folio_fiscal}`,
-      body: bodyHtml,
-      size: 'xl'
-    });
+      Modal.open({
+        title: `Comprobante Fiscal: FAC-${inv.id_factura}`,
+        body: bodyHtml,
+        size: 'xl'
+      });
+    } catch (err) {
+      GestorErrores.procesarErrorApi(err);
+    }
   },
 
   // ==========================================

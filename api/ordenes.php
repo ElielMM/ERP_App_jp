@@ -89,11 +89,23 @@ try {
 
             $pdo->beginTransaction();
 
-            $stmt = $pdo->prepare("UPDATE Ordenes_Trabajo SET instrucciones = ? WHERE id_orden = ?");
-            $stmt->execute([$input['instrucciones'] ?? '', $id]);
+            $stmtActual = $pdo->prepare("SELECT id_pedido, fecha_emision, instrucciones FROM Ordenes_Trabajo WHERE id_orden = ?");
+            $stmtActual->execute([$id]);
+            $actual = $stmtActual->fetch();
+            if (!$actual) {
+                $pdo->rollBack();
+                responderErrorFuncional('USR-VAL-002', 'Orden de trabajo no encontrada', 404);
+            }
+
+            $idPedido = !empty($input['id_pedido']) ? (int)$input['id_pedido'] : (int)$actual['id_pedido'];
+            $fechaEmision = !empty($input['fecha_emision']) ? $input['fecha_emision'] : $actual['fecha_emision'];
+            $instrucciones = array_key_exists('instrucciones', $input) ? $input['instrucciones'] : $actual['instrucciones'];
+
+            $stmt = $pdo->prepare("UPDATE Ordenes_Trabajo SET id_pedido = ?, fecha_emision = ?, instrucciones = ? WHERE id_orden = ?");
+            $stmt->execute([$idPedido, $fechaEmision, $instrucciones, $id]);
 
             if (isset($input['estado_avance'])) {
-                $check = $pdo->prepare("SELECT id_produccion FROM Produccion WHERE id_orden = ?");
+                $check = $pdo->prepare("SELECT id_produccion FROM Produccion WHERE id_orden = ? LIMIT 1");
                 $check->execute([$id]);
                 if ($check->fetch()) {
                     $pdo->prepare("UPDATE Produccion SET estado_avance = ?, fecha_actualizacion = NOW() WHERE id_orden = ?")

@@ -29,10 +29,21 @@ const API = {
 
     try {
       const respuesta = await fetch(url, configuracion);
-      const json = await respuesta.json();
-      if (!respuesta.ok || !json.success) {
-        const errorApi = new Error(json.message || json.error || `Error HTTP ${respuesta.status}`);
-        errorApi.codigo_error = json.codigo_error || (respuesta.status >= 500 ? 'ERR-SYS-7002' : 'USR-VAL-001');
+      const texto = await respuesta.text();
+      let json = null;
+      try {
+        json = texto ? JSON.parse(texto) : null;
+      } catch (parseErr) {
+        const errorParse = new Error(`Respuesta inválida del servidor (HTTP ${respuesta.status})`);
+        errorParse.codigo_error = 'ERR-INT-6002';
+        errorParse.status = respuesta.status;
+        errorParse.raw = texto;
+        throw errorParse;
+      }
+
+      if (!respuesta.ok || !json || !json.success) {
+        const errorApi = new Error((json && (json.message || json.error)) || `Error HTTP ${respuesta.status}`);
+        errorApi.codigo_error = (json && json.codigo_error) || (respuesta.status >= 500 ? 'ERR-SYS-7002' : 'USR-VAL-001');
         errorApi.status = respuesta.status;
         throw errorApi;
       }
@@ -202,13 +213,20 @@ const API = {
       body: { id_folio: idFolio, cantidad }
     }),
     obtenerFacturas: () => API.request('proveedores.php?type=facturas'),
+    crearFactura: (datos) => API.request('proveedores.php?action=factura', { method: 'POST', body: datos }),
+    actualizarFactura: (idFacturaProveedor, datos) => API.request('proveedores.php?action=factura', {
+      method: 'PUT',
+      body: { ...datos, action: 'factura', id_factura_proveedor: idFacturaProveedor }
+    }),
 
     // Alias:
     getDirectorio: () => API.proveedores.obtenerDirectorio(),
     getPedidos: () => API.proveedores.obtenerPedidos(),
     createPedido: (data) => API.proveedores.crearPedido(data),
     recepcion: (id, cant) => API.proveedores.registrarRecepcion(id, cant),
-    getFacturas: () => API.proveedores.obtenerFacturas()
+    getFacturas: () => API.proveedores.obtenerFacturas(),
+    createFactura: (data) => API.proveedores.crearFactura(data),
+    updateFactura: (id, data) => API.proveedores.actualizarFactura(id, data)
   },
 
   // 11. Facturación CFDI
@@ -216,11 +234,13 @@ const API = {
     obtenerTodas: () => API.request('facturas.php'),
     obtenerPorId: (idFactura) => API.request(`facturas.php?id=${idFactura}`),
     crear: (datos) => API.request('facturas.php', { method: 'POST', body: datos }),
+    eliminar: (idFactura) => API.request(`facturas.php?id=${idFactura}`, { method: 'DELETE' }),
 
     // Alias:
     getAll: () => API.facturas.obtenerTodas(),
     getById: (id) => API.facturas.obtenerPorId(id),
-    create: (data) => API.facturas.crear(data)
+    create: (data) => API.facturas.crear(data),
+    delete: (id) => API.facturas.eliminar(id)
   },
 
   // 12. Dashboard en Vivo

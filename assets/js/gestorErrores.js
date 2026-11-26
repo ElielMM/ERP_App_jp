@@ -86,6 +86,15 @@ const GestorErrores = {
   procesarErrorApi(error) {
     if (error && error.codigo_error) {
       if (error.codigo_error.startsWith('USR-VAL')) {
+        const mensajeBase = G_ERRORES_FUNCIONALES[error.codigo_error];
+        if (mensajeBase && error.message && error.message.startsWith(mensajeBase)) {
+          if (window.Toast && typeof window.Toast.error === 'function') {
+            window.Toast.error(error.message);
+          } else {
+            console.warn(`[${error.codigo_error}] ${error.message}`);
+          }
+          return error.message;
+        }
         return this.notificarErrorFuncional(error.codigo_error, error.message);
       }
       return this.notificarErrorTecnico(error.codigo_error, error);

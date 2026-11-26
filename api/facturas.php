@@ -60,37 +60,53 @@ try {
             $datoFiscalId = (int)($input['id_dato_fiscal'] ?? 0);
             $montoTotal = (float)($input['monto_total'] ?? 0.00);
             $partidas = $input['partidas'] ?? [];
+            $fechaInput = trim((string)($input['fecha_emision'] ?? ''));
 
             if (!$pedidoId || !$datoFiscalId) {
                 responderErrorFuncional('USR-VAL-001', 'Pedido y datos fiscales requeridos para facturar');
+            }
+            if (empty($partidas) || !is_array($partidas)) {
+                responderErrorFuncional('USR-VAL-001', 'La factura debe incluir al menos una partida');
+            }
+            if ($montoTotal <= 0) {
+                responderErrorFuncional('USR-VAL-006', 'El monto total de la factura debe ser mayor a cero');
+            }
+
+            if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $fechaInput)) {
+                $fechaEmision = $fechaInput . ' ' . date('H:i:s');
+            } elseif (preg_match('/^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}(:\d{2})?$/', $fechaInput)) {
+                $fechaEmision = str_replace('T', ' ', $fechaInput);
+                if (strlen($fechaEmision) === 16) {
+                    $fechaEmision .= ':00';
+                }
+            } else {
+                $fechaEmision = date('Y-m-d H:i:s');
             }
 
             $pdo->beginTransaction();
 
             $stmt = $pdo->prepare("
                 INSERT INTO Factura_cabecero (id_pedido, id_dato_fiscal, monto_total, fecha_emision)
-                VALUES (?, ?, ?, NOW())
+                VALUES (?, ?, ?, ?)
             ");
-            $stmt->execute([$pedidoId, $datoFiscalId, $montoTotal]);
+            $stmt->execute([$pedidoId, $datoFiscalId, $montoTotal, $fechaEmision]);
             $facturaId = (int)$pdo->lastInsertId();
 
-            if (!empty($partidas) && is_array($partidas)) {
-                $stmtDet = $pdo->prepare("
-                    INSERT INTO Factura_detalle (id_factura, id_codigo, precio_unitario, descuento)
-                    VALUES (?, ?, ?, ?)
-                ");
-                foreach ($partidas as $item) {
-                    $stmtDet->execute([
-                        $facturaId,
-                        (int)$item['id_codigo'],
-                        (float)($item['precio_unitario'] ?? 0.00),
-                        (float)($item['descuento'] ?? 0.00)
-                    ]);
-                }
+            $stmtDet = $pdo->prepare("
+                INSERT INTO Factura_detalle (id_factura, id_codigo, precio_unitario, descuento)
+                VALUES (?, ?, ?, ?)
+            ");
+            foreach ($partidas as $item) {
+                $stmtDet->execute([
+                    $facturaId,
+                    (int)$item['id_codigo'],
+                    (float)($item['precio_unitario'] ?? 0.00),
+                    (float)($item['descuento'] ?? 0.00)
+                ]);
             }
 
             $pdo->commit();
-            jsonResponse(true, ['id_factura' => $facturaId], "Factura fiscal emitida exitosamente (#FAC-{$facturaId})", 201);
+            jsonResponse(true, ['id_factura' => $facturaId], "Factura fiscal emitida exitosamente (FAC-{$facturaId})", 201);
             break;
 
         case 'DELETE':
